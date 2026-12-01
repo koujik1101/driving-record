@@ -535,3 +535,32 @@
   $("summaryExportButton").addEventListener("click", () => {
     const month = $("monthFilter").value;
     const visible = getVisibleRecords();
+    const destinations = getDestinationSummary(visible);
+    const totalKm = visible.reduce(
+      (sum, record) => sum + Number(record.distance || 0),
+      0
+    );
+
+    if (!confirm(`行先別集計をCSV出力します。\n${getSelectedPeriodLabel()}\nよろしいですか？`)) {
+      return;
+    }
+
+    const rows = [
+      ["申請者名", "車種", "排気量(cc)", "燃料", "行先", "走行回数", "合計距離(km)"],
+      ...destinations.map(([name, item]) => [
+        ...getProfileValues(),
+        name,
+        item.count,
+        item.distance.toFixed(1)
+      ]),
+      [...getProfileValues(), "総合計", visible.length, totalKm.toFixed(1)]
+    ];
+
+    downloadCsv(rows, `行先別集計_${month || "全期間"}.csv`);
+  });
+
+  render();
+</script>
+</body>
+</html>
+
