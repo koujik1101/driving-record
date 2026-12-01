@@ -243,11 +243,9 @@
 
   function getMonthRange(month) {
     const [year, monthNumber] = month.split("-").map(Number);
-    const start = new Date(year, monthNumber - 2, 21);
-    const end = new Date(year, monthNumber - 1, 20);
     return {
-      start: formatDate(start),
-      end: formatDate(end)
+      start: formatDate(new Date(year, monthNumber - 2, 21)),
+      end: formatDate(new Date(year, monthNumber - 1, 20))
     };
   }
 
@@ -519,6 +517,11 @@
     }
 
     const visible = getVisibleRecords();
+    const totalKm = visible.reduce(
+      (sum, record) => sum + Number(record.distance || 0),
+      0
+    );
+
     const rows = [
       [
         "日付",
@@ -539,7 +542,8 @@
         record.origin,
         record.destination,
         record.distance
-      ])
+      ]),
+      ["合計", "", "", "", "", "", "", totalKm.toFixed(1)]
     ];
 
     downloadCsv(rows, `走行記録_${month || "全期間"}.csv`);
@@ -553,7 +557,13 @@
       return;
     }
 
-    const destinations = getDestinationSummary(getVisibleRecords());
+    const visible = getVisibleRecords();
+    const destinations = getDestinationSummary(visible);
+    const totalKm = visible.reduce(
+      (sum, record) => sum + Number(record.distance || 0),
+      0
+    );
+
     const header = [
       "申請者名",
       "車種",
@@ -569,17 +579,25 @@
     const engine = $("engine").value;
     const fuel = $("fuel").value;
 
-    const dataRows = destinations.length
-      ? destinations.map(([name, item]) => [
-          applicant,
-          vehicle,
-          engine,
-          fuel,
-          name,
-          item.count,
-          item.distance.toFixed(1)
-        ])
-      : [[applicant, vehicle, engine, fuel, "", "", ""]];
+    const dataRows = destinations.map(([name, item]) => [
+      applicant,
+      vehicle,
+      engine,
+      fuel,
+      name,
+      item.count,
+      item.distance.toFixed(1)
+    ]);
+
+    dataRows.push([
+      applicant,
+      vehicle,
+      engine,
+      fuel,
+      "全行先合計",
+      visible.length,
+      totalKm.toFixed(1)
+    ]);
 
     downloadCsv(
       [header, ...dataRows],
