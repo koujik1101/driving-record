@@ -205,7 +205,6 @@
 
 <script>
   const STORAGE_KEY = "driving-distance-records-v2";
-
   let records = loadRecords();
   let editingId = null;
 
@@ -241,6 +240,7 @@
     return `${year}-${month}-${day}`;
   }
 
+  // 表示月の前月21日から表示月の20日までを集計期間とする
   function getMonthRange(month) {
     const [year, monthNumber] = month.split("-").map(Number);
     return {
@@ -311,11 +311,9 @@
   function updateMonthOptions() {
     const select = $("monthFilter");
     const previousSelection = select.value;
-
     const reportMonths = records
       .map(record => getReportMonth(record.date))
       .filter(Boolean);
-
     const options = [...new Set([currentMonth(), ...reportMonths])]
       .sort()
       .reverse();
@@ -358,8 +356,8 @@
 
     const summaryBody = $("summaryBody");
     summaryBody.replaceChildren();
-
     const destinations = getDestinationSummary(visible);
+
     if (destinations.length === 0) {
       summaryBody.append(rowWithMessage(3, "この期間の記録はありません"));
     } else {
@@ -386,7 +384,6 @@
         addCell(tr, Number(record.distance || 0).toFixed(1), true);
 
         const actionCell = document.createElement("td");
-
         const editButton = document.createElement("button");
         editButton.textContent = "編集";
         editButton.className = "small-button secondary";
@@ -415,25 +412,27 @@
     link.href = url;
     link.download = filename;
     link.click();
-
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function getProfileValues() {
+    return [
+      $("applicant").value,
+      $("vehicle").value,
+      $("engine").value,
+      $("fuel").value
+    ];
+  }
+
   $("mapButton").addEventListener("click", () => {
-    window.open(
-      "https://www.google.com/maps/",
-      "_blank",
-      "noopener,noreferrer"
-    );
+    window.open("https://www.google.com/maps/", "_blank", "noopener,noreferrer");
   });
 
   form.addEventListener("submit", event => {
     event.preventDefault();
 
     const record = {
-      id: editingId || (
-        crypto.randomUUID ? crypto.randomUUID() : String(Date.now())
-      ),
+      id: editingId || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
       date: $("date").value,
       origin: $("origin").value.trim(),
       destination: $("destination").value.trim(),
@@ -479,7 +478,6 @@
       $("status").textContent = "消去する走行記録はありません。";
       return;
     }
-
     if (!confirm("保存済みの走行記録をすべて消去します。この操作は取り消せません。よろしいですか？")) {
       return;
     }
@@ -492,7 +490,6 @@
     } else {
       $("status").textContent = "すべての走行記録を消去しました。";
     }
-
     render();
   });
 
@@ -510,40 +507,26 @@
 
   $("exportButton").addEventListener("click", () => {
     const month = $("monthFilter").value;
-    const period = getSelectedPeriodLabel();
-
-    if (!confirm(`走行記録をCSV出力します。\n${period}\nよろしいですか？`)) {
-      return;
-    }
-
     const visible = getVisibleRecords();
     const totalKm = visible.reduce(
       (sum, record) => sum + Number(record.distance || 0),
       0
     );
 
+    if (!confirm(`走行記録をCSV出力します。\n${getSelectedPeriodLabel()}\nよろしいですか？`)) {
+      return;
+    }
+
     const rows = [
-      [
-        "日付",
-        "申請者名",
-        "車種",
-        "排気量(cc)",
-        "燃料",
-        "出発地",
-        "行先",
-        "走行距離(km)"
-      ],
+      ["日付", "申請者名", "車種", "排気量(cc)", "燃料", "出発地", "行先", "走行距離(km)"],
       ...visible.map(record => [
         record.date,
-        $("applicant").value,
-        $("vehicle").value,
-        $("engine").value,
-        $("fuel").value,
+        ...getProfileValues(),
         record.origin,
         record.destination,
         record.distance
       ]),
-      ["合計", "", "", "", "", "", "", totalKm.toFixed(1)]
+      ["総合計", "", "", "", "", "", "", totalKm.toFixed(1)]
     ];
 
     downloadCsv(rows, `走行記録_${month || "全期間"}.csv`);
@@ -551,61 +534,4 @@
 
   $("summaryExportButton").addEventListener("click", () => {
     const month = $("monthFilter").value;
-    const period = getSelectedPeriodLabel();
-
-    if (!confirm(`行先別集計をCSV出力します。\n${period}\nよろしいですか？`)) {
-      return;
-    }
-
     const visible = getVisibleRecords();
-    const destinations = getDestinationSummary(visible);
-    const totalKm = visible.reduce(
-      (sum, record) => sum + Number(record.distance || 0),
-      0
-    );
-
-    const header = [
-      "申請者名",
-      "車種",
-      "排気量(cc)",
-      "燃料",
-      "行先",
-      "走行回数",
-      "合計距離(km)"
-    ];
-
-    const applicant = $("applicant").value;
-    const vehicle = $("vehicle").value;
-    const engine = $("engine").value;
-    const fuel = $("fuel").value;
-
-    const dataRows = destinations.map(([name, item]) => [
-      applicant,
-      vehicle,
-      engine,
-      fuel,
-      name,
-      item.count,
-      item.distance.toFixed(1)
-    ]);
-
-    dataRows.push([
-      applicant,
-      vehicle,
-      engine,
-      fuel,
-      "全行先合計",
-      visible.length,
-      totalKm.toFixed(1)
-    ]);
-
-    downloadCsv(
-      [header, ...dataRows],
-      `行先別集計_${month || "全期間"}.csv`
-    );
-  });
-
-  render();
-</script>
-</body>
-</html>
